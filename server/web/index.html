@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101b18"><title>Courtside · Live scoreboard</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<header><a href="/" aria-label="Courtside home"><span class="ball" aria-hidden="true"></span> COURTSIDE</a><span>Basketball scoreboard</span></header>
+<main>
+<section id="setup"><p class="tag">GAME DESK</p><h1>Start a game.</h1>
+<p class="lede">Keep score from the sideline. Share a live scoreboard with spectators.</p>
+<form id="newGame"><label>Home team<input name="home" maxlength="40" required placeholder="Team name" autocomplete="off"></label><label>Away team<input name="away" maxlength="40" required placeholder="Team name" autocomplete="off"></label><button>Start game</button></form>
+<h2>Join as a spectator</h2><form id="join"><label>Game code<input name="code" pattern="[0-9a-fA-F]{16}" maxlength="16" required placeholder="16-character code" autocomplete="off"></label><button class="secondary">Open scoreboard</button></form></section>
+<section id="game" hidden><p class="tag" id="viewLabel"></p><h1>Scoreboard</h1>
+<div class="board"><div><small>HOME</small><h2 id="hn"></h2><output id="hs">0</output></div><span class="divider" aria-hidden="true">:</span><div><small>AWAY</small><h2 id="an"></h2><output id="as">0</output></div></div>
+<p id="status" role="status"></p><div id="controls" hidden><h2>Record points</h2><div class="buttons" id="scoreButtons"></div><p id="pending"></p></div>
+<div class="share"><label>Spectator link<input id="spectator" readonly></label><a id="openSpectator" target="_blank" rel="noopener">Open spectator view</a></div>
+<details id="pair" hidden><summary>Connect Android scorekeeper</summary><p>Enter this server, game code, and private scorer token in the Android app. Share only the spectator link with viewers.</p><label>Server<input id="server" readonly></label><label>Game code<input id="gameCode" readonly></label><label>Scorer token<input id="scorerToken" readonly></label></details>
+</section><p id="error" role="alert"></p>
+</main></body></html>

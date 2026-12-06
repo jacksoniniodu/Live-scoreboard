@@ -1,0 +1,8 @@
+server/data/
+server/courtside
+*.apk
+*.aab
+local.properties
+.gradle/
+build/
+*.keystore

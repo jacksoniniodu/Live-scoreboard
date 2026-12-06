@@ -1,0 +1,15 @@
+services:
+  courtside:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - games:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+volumes:
+  games:
