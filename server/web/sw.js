@@ -1,10 +1,15 @@
-const shell = "courtside-shell-v3";
+const shell = "courtside-shell-v4";
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(shell).then((c) => c.addAll(["/", "/app.js", "/style.css"]))),
+  e.waitUntil(caches.open(shell).then((c) => c.addAll(["/", "/app.js", "/commands.js", "/style.css"]))),
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(
-    Promise.all([caches.delete("courtside-shell-v1"), caches.delete("courtside-shell-v2"), self.clients.claim()]),
+    Promise.all([
+      caches.delete("courtside-shell-v1"),
+      caches.delete("courtside-shell-v2"),
+      caches.delete("courtside-shell-v3"),
+      self.clients.claim(),
+    ]),
   ),
 );
 self.addEventListener("fetch", (e) => {
@@ -12,7 +17,7 @@ self.addEventListener("fetch", (e) => {
   if (
     e.request.method === "GET" &&
     u.origin === self.location.origin &&
-    ["/", "/app.js", "/style.css"].includes(u.pathname)
+    ["/", "/app.js", "/commands.js", "/style.css"].includes(u.pathname)
   ) {
     e.respondWith(fetch(e.request).catch(() => caches.match(u.pathname, { cacheName: shell })));
   }

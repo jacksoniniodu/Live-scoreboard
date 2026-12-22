@@ -69,7 +69,7 @@ private fun ScoreDesk(desk: Desk) {
                         Text(name, style = MaterialTheme.typography.titleLarge)
                         Text(game.score(team).toString(), style = MaterialTheme.typography.displayLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (points in 1..3) Button(onClick = { desk.add(team, points) }) { Text("+" + points) }
+                            for (points in 1..3) Button(enabled = !game.confirmed.isFinal, onClick = { desk.add(team, points) }) { Text("+" + points) }
                         }
                     }
                 }

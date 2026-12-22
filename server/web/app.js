@@ -91,6 +91,36 @@ function show(g) {
   ]) {
     announce(field, String(points));
   }
+  const lead = g.homeScore - g.awayScore;
+  const winner = lead > 0 ? g.home : g.away;
+  const result = lead === 0 ? "Tied" : winner + (g.final ? " won by " : " ahead by ") + Math.abs(lead);
+  el("summary").textContent = g.final ? "Final · " + result : g.revision === 0 ? "Ready for tipoff" : result;
+  el("hs").classList.toggle("long", g.homeScore > 999);
+  el("as").classList.toggle("long", g.awayScore > 999);
+  if (g.final && token) {
+    pendingEvents()
+      .then((events) => {
+        if (events.length && snapshot.final) {
+          announce("error", "Reopen the game to sync baskets saved on this device.");
+        }
+      })
+      .catch((err) => errorMessage(err.message));
+  }
+  el("controls").hidden = !token || g.final;
+  el("finish").hidden = !token;
+  el("finish").textContent = g.final ? "Reopen game" : "End game";
+  el("viewLabel").textContent = g.final ? "Final score" : token ? "Scorekeeper" : "Spectator";
+  document.title =
+    g.home +
+    " " +
+    g.homeScore +
+    " – " +
+    g.awayScore +
+    " " +
+    g.away +
+    " · " +
+    (g.final ? "Final · " : "") +
+    "Courtside";
   if (token && !el("scoreButtons").children.length) {
     for (const team of ["home", "away"]) {
       const group = document.createElement("section"),
@@ -121,7 +151,7 @@ async function pendingEvents() {
   return (await queue("getAll")).filter((e) => e.game === id);
 }
 async function flush() {
-  if (busy || !token) return;
+  if (busy || !token || snapshot?.final) return;
   busy = true;
   try {
     for (;;) {
@@ -163,23 +193,28 @@ function connect() {
   );
   socket.onmessage = (event) => {
     show(JSON.parse(event.data));
-    announce("status", "Live · Game code " + id);
+    el("status").classList.toggle("live", !snapshot.final);
+    announce("status", snapshot.final ? "Game over" : "Live");
   };
   socket.onopen = () => {
     if (token) flush();
   };
   socket.onclose = () => {
-    announce("status", "Disconnected · Reconnecting");
+    el("status").classList.remove("live");
+    announce("status", "Reconnecting…");
     setTimeout(connect, 2500);
   };
 }
 async function openGame() {
   if (!["watch", "score"].includes(mode) || !/^[a-f0-9]{16}$/.test(id)) return;
+  el("homeLink").hidden = false;
+  document.querySelector(".sport").hidden = true;
+  el("code").textContent = id;
   el("setup").hidden = true;
   el("loading").hidden = false;
   token = mode === "score" ? localStorage.getItem("scorer." + id) : null;
   el("controls").hidden = el("pair").hidden = !token;
-  el("viewLabel").textContent = token ? "SCOREKEEPER" : "SPECTATOR";
+
   const link = location.origin + "/#watch/" + id;
   el("spectator").value = el("openSpectator").href = link;
   if (token) {
@@ -204,7 +239,135 @@ async function openGame() {
     }
     announce("status", "Showing the last saved score. Reconnecting…");
   }
+  rememberGame();
   connect();
 }
+function rememberGame() {
+  const recent = JSON.parse(localStorage.getItem("courtside.recent") || "[]");
+  localStorage.setItem(
+    "courtside.recent",
+    JSON.stringify([id, ...recent.filter((key) => key !== id)].slice(0, 6)),
+  );
+}
+function showRecent() {
+  const saved = JSON.parse(localStorage.getItem("courtside.recent") || "[]");
+  for (const key of saved) {
+    if (!/^[a-f0-9]{16}$/.test(key)) continue;
+    const game = JSON.parse(localStorage.getItem("last." + key) || "null");
+    if (!game) continue;
+    const link = document.createElement("a"),
+      title = document.createElement("span"),
+      points = document.createElement("strong");
+    const canScore = Boolean(localStorage.getItem("scorer." + key));
+    link.href = (canScore ? "#score/" : "#watch/") + key;
+    title.textContent =
+      (game.final ? "Final" : canScore ? "Resume" : "Watch") + " · " + game.home + " vs " + game.away;
+    points.textContent = game.homeScore + " – " + game.awayScore;
+    link.append(title, points);
+    el("games").append(link);
+    el("recent").hidden = false;
+  }
+}
+el("reveal").onclick = () => {
+  const hidden = el("scorerToken").type === "password";
+  el("scorerToken").type = hidden ? "text" : "password";
+  el("reveal").textContent = hidden ? "Hide token" : "Show token";
+};
+const dialog = el("confirmation");
+let transition;
+el("finish").onclick = async () => {
+  try {
+    if (!snapshot.final && (busy || (await pendingEvents()).length)) {
+      errorMessage("Wait for all baskets to sync before ending the game.");
+      return;
+    }
+    transition = { revision: snapshot.revision, final: !snapshot.final };
+    const label = transition.final ? "End game" : "Reopen game";
+    el("prompt").textContent = label + "?";
+    el("confirm").textContent = label;
+    el("explain").textContent = transition.final
+      ? snapshot.home +
+        " " +
+        snapshot.homeScore +
+        " – " +
+        snapshot.awayScore +
+        " " +
+        snapshot.away +
+        ". Check that all scorers are synced. Spectators will see this as the final score."
+      : "Scoring will resume for everyone with a scorer key. Spectators will see live updates again.";
+    dialog.returnValue = "";
+    dialog.showModal();
+  } catch (e) {
+    errorMessage(e.message);
+  }
+};
+dialog.onclose = async () => {
+  if (dialog.returnValue !== "confirm") return;
+  el("finish").disabled = true;
+  el("scoreButtons").inert = true;
+  try {
+    if (transition.final && (busy || (await pendingEvents()).length))
+      throw Error("Sync all baskets before ending the game.");
+    const game = await api("/api/games/" + id + "/phase", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token },
+      body: JSON.stringify(transition),
+    });
+    show(game);
+    errorMessage("");
+    if (!game.final) await flush();
+  } catch (e) {
+    errorMessage(navigator.onLine ? e.message : "Reconnect before changing game status.");
+    try {
+      show(await api("/api/games/" + id));
+    } catch {}
+  } finally {
+    el("finish").disabled = false;
+    el("scoreButtons").inert = false;
+  }
+};
+attachCommands(document.querySelector(".command-trigger"), () => {
+  if (!el("setup").hidden) {
+    const games = Array.from(el("games").children, (link) => ({
+      label: link.firstChild.textContent,
+      hint: "On this device · " + link.lastChild.textContent,
+      run: () => link.click(),
+    }));
+    return [
+      {
+        label: "Start a game",
+        hint: "Enter the home and away teams",
+        run: () => el("newGame").elements.home.focus(),
+      },
+      { label: "Watch a game", hint: "Enter a spectator code", run: () => el("join").elements.code.focus() },
+      ...games,
+    ];
+  }
+  const actions = [
+    { label: "Game desk", hint: "Start a game or find recent scores", run: () => el("homeLink").click() },
+  ];
+  if (snapshot) {
+    actions.unshift(
+      { label: "Copy spectator link", hint: "Share the read-only score", run: () => el("copyLink").click() },
+      {
+        label: "Open spectator view",
+        hint: "See the scoreboard in another tab",
+        run: () => el("openSpectator").click(),
+      },
+    );
+    if (token && !el("finish").disabled) {
+      actions.push({
+        label: el("finish").textContent,
+        hint: snapshot.final
+          ? "Confirm before resuming live scoring"
+          : "Review the score before making it final",
+        run: () => el("finish").click(),
+      });
+    }
+  }
+  return actions;
+});
+
+showRecent();
 openGame().catch((e) => errorMessage(e.message));
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

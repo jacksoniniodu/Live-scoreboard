@@ -8,4 +8,6 @@ Start the Go service first. On the standard Android emulator the default server 
 
 Enter team names and create the game while online. Open the spectator dashboard using the game ID shown on the scorer. Disconnect the device, add baskets, then close and reopen the app. The score and pending count are saved to app-private storage after each tap. Reconnect with the app open. It retries every five seconds until the server acknowledges all queued baskets. Retries use the same event ID, including after a process restart. Leaving a game requires an empty queue and forfeits the device's scoring key.
 
+End or reopen a game in the web scorer. When the game is final, Android displays the confirmed totals and disables scoring. Unsynced baskets stay on the device until the game reopens.
+
 For distribution, configure your own signing key through **Build → Generate Signed App Bundle or APK** in Android Studio. The repository does not include signing keys.

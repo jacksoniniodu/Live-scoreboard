@@ -14,6 +14,8 @@ docker compose up --build -d
 
 Open http://localhost:8080. Create a game, open its spectator link in a second tab, then tap +1, +2 or +3 in the scorer. Only the scorer’s device receives the game’s write token. Spectators see the confirmed score and reconnect automatically after their connection drops.
 
+Choose **End game** after all scorers have synced. Check the totals in the confirmation, then spectators will see the final result. **Reopen game** allows corrections. The game desk lists recent games saved in this browser. Press Cmd/Ctrl+K or use the search button for actions available in the current view.
+
 The Compose configuration stores games in the named volume `games`. Restarting or updating the container preserves the volume. Run `docker compose down` to stop it. Deleting the volume deletes the saved games.
 
 With Go 1.22 or later installed, you can also run the server directly:
@@ -43,6 +45,7 @@ Follow [the Android setup](android/README.md) to run or build the scorekeeper. A
 | POST | /api/games | Send home and away team names. Returns the game snapshot plus a game-scoped bearer token. |
 | GET | /api/games/{id} | Read the public snapshot and revision. |
 | POST | /api/games/{id}/events | Send a bearer token and a JSON event with a unique id, team (home or away) and 1–3 points. |
+| POST | /api/games/{id}/phase | Send the scorer token and the current revision with a boolean final flag. A stale revision returns HTTP 409. |
 | GET (WebSocket) | /api/games/{id}/live | Receive the initial snapshot followed by confirmed score changes. |
 
-Replaying the same event returns the current score. Reusing its ID with different scoring data returns HTTP 409. The service stores a hash of the write token and writes each game's snapshot and accepted event IDs together.
+Final games reject new baskets until reopened. Replaying the same event returns the current score. Reusing its ID with different scoring data returns HTTP 409. The service stores a hash of the write token and writes each game's snapshot and accepted event IDs together.
