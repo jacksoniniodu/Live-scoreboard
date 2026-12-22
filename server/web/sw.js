@@ -1,9 +1,11 @@
-const shell = "courtside-shell-v2";
+const shell = "courtside-shell-v3";
 self.addEventListener("install", (e) =>
   e.waitUntil(caches.open(shell).then((c) => c.addAll(["/", "/app.js", "/style.css"]))),
 );
 self.addEventListener("activate", (e) =>
-  e.waitUntil(Promise.all([caches.delete("courtside-shell-v1"), self.clients.claim()])),
+  e.waitUntil(
+    Promise.all([caches.delete("courtside-shell-v1"), caches.delete("courtside-shell-v2"), self.clients.claim()]),
+  ),
 );
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
