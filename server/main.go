@@ -32,7 +32,7 @@ func fail(w http.ResponseWriter, err error) {
 		code = 403
 	case invalid, badEvent:
 		code = 400
-	case conflict:
+	case conflict, stale, closedGame:
 		code = 409
 	default:
 		log.Print("store: ", err)
@@ -93,6 +93,30 @@ func handlers(s *Store) http.Handler {
 			return
 		}
 		respond(w, 200, g)
+	})
+	mux.HandleFunc("POST /api/games/{id}/phase", func(w http.ResponseWriter, r *http.Request) {
+		var change struct {
+			Revision *int  `json:"revision"`
+			Final    *bool `json:"final"`
+		}
+		if !body(w, r, &change) {
+			return
+		}
+		if change.Final == nil || change.Revision == nil || *change.Revision < 0 {
+			respond(w, 400, map[string]string{"error": "Provide the current revision and final status."})
+			return
+		}
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok {
+			fail(w, denied)
+			return
+		}
+		game, err := s.setFinal(r.PathValue("id"), token, *change.Revision, *change.Final)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, 200, game)
 	})
 	mux.HandleFunc("GET /api/games/{id}/live", func(w http.ResponseWriter, r *http.Request) {
 		updates, unsub, err := s.subscribe(r.PathValue("id"))

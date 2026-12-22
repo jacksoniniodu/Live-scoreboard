@@ -20,6 +20,8 @@ var (
 	denied       = errors.New("A valid scorekeeper token is required.")
 	conflict     = errors.New("This event ID already has a different score.")
 	invalid      = errors.New("Enter two team names of 1–40 characters.")
+	stale        = errors.New("The score changed. Review the board and try again.")
+	closedGame   = errors.New("Game is final. Reopen it to sync additional baskets.")
 	badEvent     = errors.New("Enter an event ID, home or away team, and 1, 2, or 3 points.")
 	validGameID  = regexp.MustCompile("^[a-f0-9]{16}$")
 	validEventID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,96}$")
@@ -31,6 +33,7 @@ type Game struct {
 	Away      string `json:"away"`
 	HomeScore int    `json:"homeScore"`
 	AwayScore int    `json:"awayScore"`
+	Final     bool   `json:"final"`
 	Revision  int    `json:"revision"`
 }
 type Event struct {
@@ -148,14 +151,41 @@ func (s *Store) score(id, token string, e Event) (Game, error) {
 		}
 		return f.Game, nil
 	}
+	if f.Game.Final {
+		return Game{}, closedGame
+	}
 	f.Events[e.ID] = e
 	if e.Team == "home" {
 		f.Game.HomeScore += e.Points
 	} else {
 		f.Game.AwayScore += e.Points
 	}
+	return s.broadcast(f)
+}
+func (s *Store) setFinal(id, token string, revision int, final bool) (Game, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, err := s.load(id)
+	if err != nil {
+		return Game{}, err
+	}
+	supplied := sha256.Sum256([]byte(token))
+	if subtle.ConstantTimeCompare(f.TokenHash[:], supplied[:]) != 1 {
+		return Game{}, denied
+	}
+	if f.Game.Revision != revision {
+		return Game{}, stale
+	}
+	if f.Game.Final == final {
+		return f.Game, nil
+	}
+	f.Game.Final = final
+	return s.broadcast(f)
+}
+func (s *Store) broadcast(f gameFile) (Game, error) {
+	id := f.Game.ID
 	f.Game.Revision++
-	if err = s.save(f); err != nil {
+	if err := s.save(f); err != nil {
 		return Game{}, err
 	}
 	for ch := range s.listeners[id] {

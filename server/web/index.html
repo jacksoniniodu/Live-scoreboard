@@ -3,91 +3,191 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#182337" />
-    <title>Courtside · Live scoreboard</title>
+    <meta name="theme-color" content="#141d30" />
+    <title>Courtside · Live basketball scoreboard</title>
     <link rel="stylesheet" href="/style.css" />
+    <script src="/commands.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
     <header>
-      <a href="/" aria-label="Courtside home">
-        <span class="ball" aria-hidden="true"></span>
-        COURTSIDE
-      </a>
-      <span>Basketball scoreboard</span>
+      <nav>
+        <a class="brand" href="/" aria-label="Courtside home">
+          <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="17" fill="#ff642f" />
+            <path
+              d="M6 6L30 30M30 6L6 30M1 16Q17 18 16 1M20 35Q19 18 35 20"
+              stroke="#141d30"
+              stroke-width="2.2"
+              fill="none"
+            />
+          </svg>
+          Courtside
+        </a>
+        <span class="sport">Basketball scoreboard</span>
+        <a id="homeLink" hidden href="/">Game desk</a>
+        <button class="command-trigger" type="button" aria-label="Quick actions" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" title="Find an action">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <kbd></kbd>
+        </button>
+      </nav>
     </header>
     <main>
       <section id="setup">
-        <h1>Keep score</h1>
-        <p class="lede">
-          Name the teams to get a spectator link. If you go offline, this device saves each basket until
-          you reconnect.
-        </p>
-        <form id="newGame">
-          <label>
-            Home team
-            <input name="home" maxlength="40" required placeholder="Owls" autocomplete="off" />
-          </label>
-          <label>
-            Away team
-            <input name="away" maxlength="40" required placeholder="Ravens" autocomplete="off" />
-          </label>
-          <button>Start game</button>
-        </form>
-        <h2>Watch a game</h2>
-        <form id="join">
-          <label>
-            Game code
-            <input
-              name="code"
-              pattern="[0-9a-fA-F]{16}"
-              maxlength="16"
-              required
-              placeholder="16-character code"
-              title="Use the 16 letters and numbers from the spectator link"
-              autocomplete="off"
-            />
-          </label>
-          <button class="secondary">Open scoreboard</button>
-        </form>
+        <div class="lobby">
+          <div class="desk">
+            <h1>Keep score</h1>
+            <p>Enter the teams, then share the live score with anyone watching.</p>
+            <form id="newGame">
+              <label>
+                <i></i>
+                Home team
+                <input
+                  required
+                  maxlength="40"
+                  name="home"
+                  placeholder="Owls"
+                  autocomplete="off"
+                  pattern=".*\S.*"
+                />
+              </label>
+              <label>
+                <i></i>
+                Away team
+                <input
+                  required
+                  maxlength="40"
+                  name="away"
+                  placeholder="Ravens"
+                  autocomplete="off"
+                  pattern=".*\S.*"
+                />
+              </label>
+              <button>
+                Start game
+                <span aria-hidden="true">→</span>
+              </button>
+            </form>
+            <div class="watch">
+              <h2>Watch a game</h2>
+              <form id="join">
+                <label>
+                  Game code
+                  <input
+                    required
+                    name="code"
+                    pattern="[0-9a-fA-F]{16}"
+                    maxlength="16"
+                    placeholder="16-character code"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    autocomplete="off"
+                  />
+                </label>
+                <button class="secondary">Open scoreboard</button>
+              </form>
+            </div>
+          </div>
+          <aside class="poster" aria-label="Offline scoring">
+            <svg
+              viewBox="0 0 480 558"
+              role="img"
+              aria-label="An orange basketball flying across a midnight blue court"
+            >
+              <defs>
+                <pattern id="grain" width="5" height="5" patternUnits="userSpaceOnUse">
+                  <circle cx="2" cy="2" r="1.3" fill="#101c35" />
+                </pattern>
+                <clipPath id="ball"><circle r="148" /></clipPath>
+              </defs>
+              <g fill="none" stroke="#465678" stroke-width="2" transform="rotate(-26 240 260)">
+                <path d="M-180 92H530V440H-180ZM178 92V440M530 210H398V322H530" />
+                <circle cx="178" cy="266" r="50" />
+                <circle cx="398" cy="266" r="50" />
+                <path d="M530 113H455A153 153 0 0 0 455 419H530" />
+                <path d="M502 244v44" />
+                <circle cx="489" cy="266" r="11" />
+              </g>
+              <g transform="translate(266 221) rotate(-27)">
+                <path
+                  d="M-394 -137H0M-360 -101H0M-376 101H0M-445 137H0"
+                  stroke="#ff6736"
+                  stroke-width="3"
+                />
+                <path d="M-310 -85H0V85H-310Z" fill="url(#grain)" />
+                <circle cx="-22" cy="10" r="148" fill="#0c1324" />
+                <circle r="148" fill="#ff6736" />
+                <g clip-path="url(#ball)">
+                  <path
+                    d="M70 -160C152 -45 38 100 -160 57L-110 165H170V-160Z"
+                    fill="url(#grain)"
+                    opacity=".65"
+                  />
+                  <path
+                    d="M-164 -35Q0 2 164 -35M-46 -165Q76 0 -46 165M-110 -134C-33 -50 -28 20 -152 79M109 -132C19 -72 19 -15 133 116"
+                    fill="none"
+                    stroke="#101c35"
+                    stroke-width="9"
+                  />
+                </g>
+              </g>
+            </svg>
+            <div>
+              <h2>Lost signal?</h2>
+              <p>Keep scoring. This device saves each basket and syncs it when you reconnect.</p>
+            </div>
+          </aside>
+        </div>
+        <section id="recent" hidden>
+          <h2>On this device</h2>
+          <div id="games"></div>
+        </section>
       </section>
       <section id="game" hidden>
-        <p class="tag" id="viewLabel"></p>
-        <h1>Scoreboard</h1>
+        <div class="meta">
+          <h1 id="viewLabel"></h1>
+          <span id="status" role="status">Connecting…</span>
+        </div>
         <div class="board">
           <div>
-            <small>HOME</small>
+            <small>Home</small>
             <h2 id="hn"></h2>
             <output id="hs" aria-labelledby="hn"></output>
           </div>
-          <span class="divider" aria-hidden="true">:</span>
           <div>
-            <small>AWAY</small>
+            <small>Away</small>
             <h2 id="an"></h2>
             <output id="as" aria-labelledby="an"></output>
           </div>
+          <p id="summary"></p>
         </div>
-        <p id="status" role="status"></p>
         <div id="controls" hidden>
-          <h2>Record points</h2>
+          <h2 class="sr">Record points</h2>
           <div class="buttons" id="scoreButtons"></div>
           <p id="pending" role="status"></p>
         </div>
-        <div class="share">
-          <label>
-            Spectator link
-            <input id="spectator" readonly />
-          </label>
-          <button class="secondary" id="copyLink" type="button">Copy link</button>
-          <a id="openSpectator" target="_blank" rel="noopener">Open spectator view</a>
+        <div class="gameActions">
+          <div>
+            Game code
+            <strong id="code"></strong>
+          </div>
+          <button hidden id="finish" class="secondary">End game</button>
         </div>
-        <p id="copyStatus" role="status"></p>
+        <section class="share">
+          <h2>Share the score</h2>
+          <div>
+            <label>
+              Spectator link
+              <input id="spectator" readonly />
+            </label>
+            <button id="copyLink">Copy link</button>
+          </div>
+          <a id="openSpectator" target="_blank" rel="noopener">Open spectator view</a>
+          <span id="copyStatus" role="status"></span>
+        </section>
         <details id="pair" hidden>
           <summary>Connect Android scorekeeper</summary>
-          <p>
-            Enter this server, game code, and private scorer token in the Android app. Share only the
-            spectator link with viewers.
-          </p>
+          <p>Keep these private. Use the spectator link for viewers.</p>
           <label>
             Server
             <input id="server" readonly />
@@ -98,12 +198,21 @@
           </label>
           <label>
             Scorer token
-            <input id="scorerToken" readonly />
+            <input id="scorerToken" type="password" readonly />
           </label>
+          <button id="reveal" class="secondary">Show token</button>
         </details>
       </section>
       <p id="loading" role="status" hidden>Opening game…</p>
       <p id="error" role="alert"></p>
     </main>
+    <dialog id="confirmation" aria-labelledby="prompt">
+      <h2 id="prompt"></h2>
+      <p id="explain"></p>
+      <form method="dialog">
+        <button class="secondary" value="cancel" autofocus>Cancel</button>
+        <button id="confirm" value="confirm">Confirm</button>
+      </form>
+    </dialog>
   </body>
 </html>

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const web=process.argv[2] || '../server/web';
-const files={'index.html':'text/html','style.css':'text/css','app.js':'text/javascript','sw.js':'text/javascript'};
+const files={'index.html':'text/html','style.css':'text/css','app.js':'text/javascript','commands.js':'text/javascript','sw.js':'text/javascript'};
 const assets={};
 for(const [file,type] of Object.entries(files)){
   let body=await fs.readFile(path.join(web,file),'utf8');

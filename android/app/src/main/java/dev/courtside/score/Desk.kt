@@ -80,6 +80,7 @@ class Desk(app: Application) : AndroidViewModel(app) {
 
     fun add(team: String, points: Int) {
         val current = game ?: return
+        if (current.confirmed.isFinal) return
         if (save(current.copy(outbox = current.outbox + Basket.create(team, points)))) {
             status = "Saved on device"
             sync()
@@ -102,24 +103,44 @@ class Desk(app: Application) : AndroidViewModel(app) {
                 val initial = game ?: return@launch
                 val url = initial.base + "/api/games/" + initial.confirmed.id
                 // An idle refresh keeps this display current when a second scorer is active.
-                if (initial.outbox.isEmpty()) {
+                if (initial.outbox.isEmpty() || initial.confirmed.isFinal) {
                     val snapshot = withContext(Dispatchers.IO) { Snapshot.from(Api.request(url)) }
                     val latest = game ?: return@launch
                     if (latest.confirmed.id != initial.confirmed.id) return@launch
                     if (latest.confirmed != snapshot && !save(latest.copy(confirmed = snapshot))) return@launch
                 }
+                if (game?.confirmed?.isFinal == true) {
+                    status = if (game?.outbox?.isEmpty() == true) "Final score" else "Final. Reopen on the web to sync saved baskets."
+                    return@launch
+                }
                 while (true) {
                     val pending = game?.takeIf { it.confirmed.id == initial.confirmed.id }?.outbox?.firstOrNull() ?: break
                     val snapshot = withContext(Dispatchers.IO) {
-                        Snapshot.from(Api.request(url + "/events", pending.json(), initial.token))
+                        try {
+                            Snapshot.from(Api.request(url + "/events", pending.json(), initial.token))
+                        } catch (e: Api.HttpError) {
+                            if (e.status != 409) throw e
+                            val current = Snapshot.from(Api.request(url))
+                            if (!current.isFinal) throw e
+                            current
+                        }
                     }
                     val latest = game ?: return@launch
                     if (latest.confirmed.id != initial.confirmed.id) return@launch
+                    if (snapshot.isFinal) {
+                        // A second scorer may have ended the game while this device was offline.
+                        if (save(latest.copy(confirmed = snapshot))) {
+                            status = "Final. Reopen on the web to sync saved baskets."
+                        }
+                        return@launch
+                    }
                     if (!save(latest.acknowledge(pending.id, snapshot))) return@launch
                 }
                 if (game?.confirmed?.id == initial.confirmed.id) status = "Live"
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { status = (e.message?.takeIf { it.startsWith("Server returned") } ?: "Offline") + " · retrying" }
+            catch (e: Exception) {
+                status = (e.message?.takeIf { it.startsWith("Server returned") } ?: "Offline") + " · retrying"
+            }
             finally { syncing = false }
         }
     }

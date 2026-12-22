@@ -7,6 +7,7 @@ import {handle} from './worker.mjs';
 test('create, score, retry, reject conflicts and isolate token writes',async()=>{
   const db=new DatabaseSync(':memory:');
   db.exec(fs.readFileSync(new URL('./drizzle/0000_courtside.sql',import.meta.url),'utf8'));
+  db.exec(fs.readFileSync(new URL('./drizzle/0001_game_phase.sql',import.meta.url),'utf8'));
   const DB={
     prepare(sql){
       const stmt=db.prepare(sql);
@@ -41,4 +42,18 @@ test('create, score, retry, reject conflicts and isolate token writes',async()=>
   assert.equal(snapshot.token,undefined);
   assert.equal(snapshot.revision,1);
   assert.equal((await call(route+'/live')).status,426);
+
+  const finish={revision:1,final:true};
+  assert.equal((await call(route+'/phase',finish,'a'.repeat(64))).status,403);
+  assert.equal((await call(route+'/phase',{...finish,revision:0},token)).status,409);
+  const final=await (await call(route+'/phase',finish,token)).json();
+  assert.equal(final.final,true);
+  assert.equal(final.revision,2);
+  assert.equal((await call(route+'/phase',finish,token)).status,409);
+  assert.deepEqual(await (await call(route+'/phase',{revision:2,final:true},token)).json(),final);
+  assert.deepEqual(await (await call(route)).json(),final);
+  assert.deepEqual(await (await call(route+'/events',event,token)).json(),final);
+  assert.equal((await call(route+'/events',{...event,id:'2'},token)).status,409);
+  assert.equal((await (await call(route+'/phase',{revision:2,final:false},token)).json()).final,false);
+  assert.equal((await (await call(route+'/events',{...event,id:'2'},token)).json()).homeScore,6);
 });
