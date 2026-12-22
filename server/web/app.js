@@ -1,8 +1,11 @@
 "use strict";
 const el = (id) => document.getElementById(id);
-const errorMessage = (message) => {
-  el("error").textContent = message;
-};
+// Avoid repeating screen-reader announcements on reconnects and background sync retries.
+function announce(field, message) {
+  const target = el(field);
+  if (target.textContent !== message) target.textContent = message;
+}
+const errorMessage = (message) => announce("error", message);
 const [mode, id] = location.hash.slice(1).split("/");
 let snapshot,
   token,
@@ -86,7 +89,7 @@ function show(g) {
     ["hs", g.homeScore],
     ["as", g.awayScore],
   ]) {
-    if (el(field).textContent !== String(points)) el(field).textContent = points;
+    announce(field, String(points));
   }
   if (token && !el("scoreButtons").children.length) {
     for (const team of ["home", "away"]) {
@@ -144,11 +147,14 @@ async function flush() {
   } finally {
     busy = false;
     const n = (await pendingEvents()).length;
-    el("pending").textContent = n
-      ? n +
-        (n === 1 ? " basket" : " baskets") +
-        " saved on this device. The board shows the last confirmed score."
-      : "";
+    announce(
+      "pending",
+      n
+        ? n +
+            (n === 1 ? " basket" : " baskets") +
+            " saved on this device. The board shows the last confirmed score."
+        : "",
+    );
   }
 }
 function connect() {
@@ -157,13 +163,13 @@ function connect() {
   );
   socket.onmessage = (event) => {
     show(JSON.parse(event.data));
-    el("status").textContent = "Live · Game code " + id;
+    announce("status", "Live · Game code " + id);
   };
   socket.onopen = () => {
     if (token) flush();
   };
   socket.onclose = () => {
-    el("status").textContent = "Disconnected · Reconnecting";
+    announce("status", "Disconnected · Reconnecting");
     setTimeout(connect, 2500);
   };
 }
@@ -196,7 +202,7 @@ async function openGame() {
       el("join").elements.code.focus();
       return;
     }
-    el("status").textContent = "Showing the last saved score. Reconnecting…";
+    announce("status", "Showing the last saved score. Reconnecting…");
   }
   connect();
 }
